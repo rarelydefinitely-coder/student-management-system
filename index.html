@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الطلاب - دخول / تسجيل</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="auth-header">
+            <h2>نظام إدارة الطلاب</h2>
+            <p>أهلاً بك، يرجى تسجيل الدخول للمتابعة</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" id="showLoginBtn">تسجيل الدخول</button>
+            <button class="tab-btn" id="showRegisterBtn">إنشاء حساب</button>
+        </div>
+
+        <div id="message" class="error-message hidden"></div>
+        <div id="successMessage" class="success-message hidden"></div>
+
+        <!-- فورم تسجيل الدخول -->
+        <form id="loginForm" autocomplete="off">
+            <input type="text" style="display:none" autocomplete="off">
+            <div class="input-group">
+                <label for="loginUsername">اسم المستخدم</label>
+                <input type="text" id="loginUsername" name="username" placeholder="أدخل اسم المستخدم" autocomplete="off" required>
+            </div>
+            <div class="input-group">
+                <label for="loginPassword">كلمة المرور</label>
+                <input type="text" id="loginPassword" name="new-password" class="security-disc" placeholder="••••••••" autocomplete="off" required>
+            </div>
+            <button type="submit" class="btn btn-primary">دخول للمنصة</button>
+        </form>
+
+        <!-- فورم إنشاء حساب جديد -->
+        <form id="registerForm" class="hidden" autocomplete="off">
+            <input type="text" style="display:none" autocomplete="off">
+            <div class="input-group">
+                <label for="regFullName">الاسم الكامل</label>
+                <input type="text" id="regFullName" name="fullname" placeholder="مثال: محمد أحمد" autocomplete="off" required>
+            </div>
+            <div class="input-group">
+                <label for="regUsername">اسم المستخدم</label>
+                <input type="text" id="regUsername" name="username" placeholder="اختر اسم مستخدم فريد" autocomplete="off" required>
+            </div>
+            <div class="input-group">
+                <label for="regPassword">كلمة المرور</label>
+                <input type="text" id="regPassword" name="new-password" class="security-disc" placeholder="••••••••" autocomplete="off" required>
+            </div>
+            <button type="submit" class="btn btn-primary">إنشاء حساب جديد</button>
+        </form>
+    </div>
+
+    <script>
+        const showLoginBtn = document.getElementById('showLoginBtn');
+        const showRegisterBtn = document.getElementById('showRegisterBtn');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const messageEl = document.getElementById('message');
+        const successEl = document.getElementById('successMessage');
+
+        // تطبيق حماية النص برمجياً
+        document.querySelectorAll('.security-disc').forEach(input => {
+            input.style.webkitTextSecurity = 'disc';
+            input.style.textSecurity = 'disc';
+        });
+
+        // التبديل بين التبويبات
+        showLoginBtn.addEventListener('click', () => {
+            showLoginBtn.classList.add('active');
+            showRegisterBtn.classList.remove('active');
+            loginForm.classList.remove('hidden');
+            registerForm.classList.add('hidden');
+            clearMessages();
+        });
+
+        showRegisterBtn.addEventListener('click', () => {
+            showRegisterBtn.classList.add('active');
+            showLoginBtn.classList.remove('active');
+            registerForm.classList.remove('hidden');
+            loginForm.classList.add('hidden');
+            clearMessages();
+        });
+
+        function clearMessages() {
+            messageEl.classList.add('hidden');
+            successEl.classList.add('hidden');
+        }
+
+        function showMessage(msg, isError = true) {
+            const el = isError ? messageEl : successEl;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    localStorage.setItem('userId', data.user.id);
+                    localStorage.setItem('username', data.user.username);
+                    localStorage.setItem('fullName', data.user.fullName);
+                    window.location.href = 'dashboard.html';
+                } else {
+                    showMessage(data.message);
+                }
+            } catch (error) {
+                showMessage('حدث خطأ في الاتصال بالخادم');
+            }
+        });
+
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullName = document.getElementById('regFullName').value;
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fullName, username, password })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showMessage(data.message, false);
+                    registerForm.reset();
+                    setTimeout(() => showLoginBtn.click(), 2000);
+                } else {
+                    showMessage(data.message);
+                }
+            } catch (error) {
+                showMessage('حدث خطأ في الاتصال بالخادم');
+            }
+        });
+    </script>
+</body>
+</html>

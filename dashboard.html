@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم - نظام إدارة الطلاب</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- شريط علوي -->
+        <header class="top-bar">
+            <div class="user-welcome">
+                <h3 id="welcomeMsg">أهلاً بك، مستخدم</h3>
+                <p style="margin: 0; font-size: 0.85rem; color: #888;">نظام إدارة بيانات الطلاب</p>
+            </div>
+            <button onclick="logout()" class="btn btn-danger">تسجيل الخروج</button>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- بطاقة إضافة طالب -->
+            <section class="card">
+                <div class="card-title">إضافة طالب جديد</div>
+                <form id="studentForm">
+                    <div class="input-group">
+                        <label for="name">اسم الطالب</label>
+                        <input type="text" id="name" placeholder="الاسم الكامل" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="age">العمر</label>
+                        <input type="number" id="age" placeholder="مثال: 20" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="grade">المرحلة الدراسية</label>
+                        <input type="text" id="grade" placeholder="الصف / المستوى" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+                </form>
+            </section>
+
+            <!-- بطاقة قائمة الطلاب -->
+            <section class="card">
+                <div class="card-title">قائمة الطلاب المسجلين</div>
+                <div class="table-responsive">
+                    <table id="studentsTable">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>الاسم</th>
+                                <th>العمر</th>
+                                <th>المرحلة</th>
+                                <th>إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- البيانات ستظهر هنا -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="emptyMsg" class="hidden" style="text-align: center; padding: 2rem; color: #999;">
+                    لا يوجد طلاب مسجلين حالياً في نظامك.
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const fullName = localStorage.getItem('fullName');
+        const userId = localStorage.getItem('userId');
+
+        if (!userId) {
+            window.location.href = 'index.html';
+        }
+
+        document.getElementById('welcomeMsg').textContent = `أهلاً بك، ${fullName || 'مستخدم'}`;
+
+        async function fetchStudents() {
+            try {
+                const response = await fetch(`/api/students?userId=${userId}`);
+                const students = await response.json();
+                const tbody = document.querySelector('#studentsTable tbody');
+                const emptyMsg = document.getElementById('emptyMsg');
+                
+                tbody.innerHTML = '';
+                
+                if (students.length === 0) {
+                    emptyMsg.classList.remove('hidden');
+                } else {
+                    emptyMsg.classList.add('hidden');
+                    students.forEach((student, index) => {
+                        const row = `<tr>
+                            <td>${index + 1}</td>
+                            <td>${student.name}</td>
+                            <td>${student.age}</td>
+                            <td><span class="badge">${student.grade}</span></td>
+                            <td>
+                                <button onclick="confirmDelete(${student.id})" class="btn btn-danger" style="padding: 5px 10px; font-size: 0.8rem; background: #fff5f5; color: #e53e3e; border: 1px solid #feb2b2;">
+                                    🗑️ حذف
+                                </button>
+                            </td>
+                        </tr>`;
+                        tbody.innerHTML += row;
+                    });
+                }
+            } catch (error) {
+                console.error('Error fetching students:', error);
+            }
+        }
+
+        async function confirmDelete(studentId) {
+            if (confirm('هل أنت متأكد من حذف هذا الطالب؟')) {
+                try {
+                    const response = await fetch(`/api/students/${studentId}?userId=${userId}`, {
+                        method: 'DELETE'
+                    });
+                    if (response.ok) {
+                        fetchStudents();
+                    } else {
+                        alert('فشل حذف الطالب');
+                    }
+                } catch (error) {
+                    alert('حدث خطأ أثناء الاتصال بالخادم');
+                }
+            }
+        }
+
+        document.getElementById('studentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const age = document.getElementById('age').value;
+            const grade = document.getElementById('grade').value;
+
+            try {
+                const response = await fetch('/api/students', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, age, grade, userId })
+                });
+
+                if (response.ok) {
+                    document.getElementById('studentForm').reset();
+                    fetchStudents();
+                }
+            } catch (error) {
+                alert('حدث خطأ أثناء الإضافة');
+            }
+        });
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'index.html';
+        }
+
+        fetchStudents();
+    </script>
+</body>
+</html>
